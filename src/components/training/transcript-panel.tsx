@@ -24,13 +24,12 @@ export function TranscriptPanel({ session }: { session: TrainingSession }) {
           <MessageSquareText size={17} />
         </div>
         <h2>Transkrypcja rozmowy</h2>
-        <span className="small-badge">Przykładowa</span>
       </div>
       <div
         className="transcript-scroll"
         ref={scrollRef}
         role="log"
-        aria-label="Przykładowa transkrypcja rozmowy"
+        aria-label="Transkrypcja rozmowy"
         aria-live="polite"
       >
         <div className="conversation-date">
@@ -85,9 +84,9 @@ export function TranscriptPanel({ session }: { session: TrainingSession }) {
         <div className="input-note">
           <span>
             {canSend(session.status)
-              ? "Odpowiedzi są generowane lokalnie — symulacja"
+              ? "Odpowiedzi generuje Azure OpenAI"
               : session.status === "Odpowiadam"
-                ? "Poczekaj na przykładową odpowiedź Anny"
+                ? "Poczekaj na odpowiedź Anny"
                 : "Połącz się, aby wysłać pytanie"}
           </span>
           <span>Wyślij ↵</span>

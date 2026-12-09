@@ -10,11 +10,15 @@ import {
   UserRound,
   Video,
 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { TrainingSession } from "./use-training-session";
 export function AvatarPanel({ session }: { session: TrainingSession }) {
   const mediaRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.srcObject = session.stream;
+  }, [session.stream]);
   const [expanded, setExpanded] = useState(false);
   const active = !["Rozłączono", "Łączenie", "Błąd"].includes(session.status);
   const fullscreen = async () => {
@@ -32,15 +36,18 @@ export function AvatarPanel({ session }: { session: TrainingSession }) {
           <Video size={17} />
         </div>
         <h2>Twój awatar szkoleniowy</h2>
-        <span className="example-label">WIDOK PRZYKŁADOWY</span>
       </div>
       <div ref={mediaRef} className={`avatar-video ${expanded ? "video-expanded" : ""}`}>
-        <div className="avatar-placeholder" aria-label="Przyk?adowy awatar Anny" role="img">
-          <UserRound size={100} strokeWidth={1} />
-        </div>
+        {session.stream ? (
+          <video ref={videoRef} className="avatar-image" autoPlay playsInline />
+        ) : (
+          <div className="avatar-placeholder" aria-label="Awatar Anny" role="img">
+            <UserRound size={100} strokeWidth={1} />
+          </div>
+        )}
         <div className="video-top">
           <span className="video-demo">
-            <span className="demo-dot" /> Awatar demonstracyjny
+            <span className="demo-dot" /> Awatar Azure
           </span>
           <Button
             variant="media"
@@ -71,7 +78,7 @@ export function AvatarPanel({ session }: { session: TrainingSession }) {
       </div>
       <div className="avatar-caption">
         <Video size={14} />
-        <span>Placeholder wideo · Brak rzeczywistego strumienia</span>
+        <span>Strumień wideo Azure Speech</span>
         <span className="caption-quality">Podgląd awatara</span>
       </div>
       <div className="controls">
@@ -107,7 +114,6 @@ export function AvatarPanel({ session }: { session: TrainingSession }) {
           : active
             ? "Mikrofon włączony"
             : "Mikrofon nieaktywny"}
-        <span className="middle-dot">·</span>Symulacja lokalna
       </div>
       <div className="session-note">
         <CircleHelp size={17} />

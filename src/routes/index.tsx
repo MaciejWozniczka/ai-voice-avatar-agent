@@ -11,13 +11,12 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Przykładowa rozmowa z Anną, wirtualną asystentką szkoleniową. Ćwicz podstawy udzielania feedbacku w interaktywnym prototypie.",
+          "Rozmowa z Anną, wirtualną asystentką szkoleniową. Ćwicz podstawy udzielania feedbacku w interaktywnym prototypie.",
       },
       { property: "og:title", content: "Rozmowa z Anną — Asystentka szkoleniowa AI" },
       {
         property: "og:description",
-        content:
-          "Przestrzeń treningowa z awatarem Anny, polską transkrypcją i diagnostyką demonstracyjnej sesji.",
+        content: "Przestrzeń treningowa z awatarem Anny, polską transkrypcją i diagnostyką sesji.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -45,12 +44,12 @@ function Index() {
             <BookOpen size={21} />
           </div>
           <div className="knowledge-text">
-            <span>BAZA WIEDZY</span>
+            <span>TEMAT</span>
             <strong>Materiały szkoleniowe – Podstawy udzielania feedbacku</strong>
           </div>
           <div className="knowledge-tag">
             <Check size={13} />
-            Materiały przykładowe
+            Temat rozmowy
           </div>
         </div>
         <div className="workspace">
@@ -64,7 +63,7 @@ function Index() {
           </span>
           <span className="footer-status">
             <span className="status-dot" />
-            Backend niepodłączony<span className="footer-dot">·</span>Wersja 0.1
+            Azure Speech i Azure OpenAI<span className="footer-dot">·</span>Wersja 0.1
           </span>
         </footer>
       </main>
