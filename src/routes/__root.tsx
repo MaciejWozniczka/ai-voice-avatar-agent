@@ -77,17 +77,17 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Anna — Przestrzeń treningowa" },
+      { title: "Kasia — Przestrzeń treningowa" },
       {
         name: "description",
         content:
-          "Rozmowa z wirtualną asystentką szkoleniową Anną. Prototyp ćwiczeń z udzielania feedbacku.",
+          "Rozmowa z wirtualną asystentką szkoleniową Kasią. Prototyp ćwiczeń z udzielania feedbacku.",
       },
-      { property: "og:title", content: "Anna — Przestrzeń treningowa" },
+      { property: "og:title", content: "Kasia — Przestrzeń treningowa" },
       {
         property: "og:description",
         content:
-          "Rozmowa z wirtualną asystentką szkoleniową Anną. Prototyp ćwiczeń z udzielania feedbacku.",
+          "Rozmowa z wirtualną asystentką szkoleniową Kasią. Prototyp ćwiczeń z udzielania feedbacku.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

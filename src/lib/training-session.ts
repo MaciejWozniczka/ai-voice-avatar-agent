@@ -11,7 +11,7 @@ export const initialMessages: Message[] = [
   {
     id: 1,
     role: "anna",
-    text: "Cześć! Jestem Anna, Twoja asystentka szkoleniowa. Dziś porozmawiamy o tym, jak udzielać konstruktywnego feedbacku. Od czego chcesz zacząć?",
+    text: "Cześć! Jestem Kasia, Twoja asystentka szkoleniowa. Dziś porozmawiamy o tym, jak udzielać konstruktywnego feedbacku. Od czego chcesz zacząć?",
     time: "10:24",
   },
   {

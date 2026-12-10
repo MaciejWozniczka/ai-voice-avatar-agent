@@ -40,27 +40,40 @@ export const getChatResponse = createServerFn({ method: "POST" })
     if (!endpoint || !deployment || !key)
       throw new Error("Brak konfiguracji Azure OpenAI na serwerze.");
     const url = new URL(
-      `/openai/deployments/${encodeURIComponent(deployment)}/chat/completions?api-version=2024-10-21`,
+      `/openai/deployments/${encodeURIComponent(deployment)}/chat/completions?api-version=2025-04-01-preview`,
       endpoint,
     );
     if (url.protocol !== "https:") throw new Error("Adres Azure OpenAI musi używać HTTPS.");
+    // Modele rozumujące (np. gpt-5-mini) domyślnie „myślą” kilka sekund przed pierwszym słowem.
+    // "minimal" skraca czas do pierwszego tokenu z ok. 3 s do ok. 0,5 s.
+    // Dla modeli bez rozumowania (np. gpt-4o) ustaw AZURE_OPENAI_REASONING_EFFORT na pustą wartość.
+    const reasoningEffort = process.env["AZURE_OPENAI_REASONING_EFFORT"] ?? "minimal";
     const response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json", "api-key": key },
       body: JSON.stringify({
+        stream: true,
+        ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
         messages: [
           {
             role: "system",
             content:
-              "Jesteś Anną, polskojęzyczną asystentką szkoleniową. Pomagasz ćwiczyć udzielanie konstruktywnego feedbacku. Odpowiadaj zwięźle i naturalnie.",
+              "Jesteś Kasią, polskojęzyczną asystentką szkoleniową. Pomagasz ćwiczyć udzielanie konstruktywnego feedbacku. " +
+              "Twoje odpowiedzi są odczytywane na głos przez awatara, więc mów jak w swobodnej rozmowie: " +
+              "używaj krótkich, prostych zdań i języka mówionego. Nie używaj list, nagłówków, pogrubień, emoji ani żadnego formatowania. " +
+              "Liczby, daty i skróty zapisuj słownie. Odpowiadaj zwięźle, zwykle w dwóch do czterech zdaniach.",
           },
           ...data,
         ],
       }),
     });
-    if (!response.ok) throw new Error("Nie udało się uzyskać odpowiedzi Azure OpenAI.");
-    const result = (await response.json()) as { choices?: { message?: { content?: string } }[] };
-    const answer = result.choices?.[0]?.message?.content;
-    if (!answer) throw new Error("Azure OpenAI zwróciło pustą odpowiedź.");
-    return answer;
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403)
+        throw new Error("Azure OpenAI odrzuciło dostęp. Sprawdź klucz i adres zasobu.");
+      throw new Error(`Nie udało się uzyskać odpowiedzi Azure OpenAI (HTTP ${response.status}).`);
+    }
+    if (!response.body) throw new Error("Azure OpenAI nie zwróciło strumienia odpowiedzi.");
+    return new Response(response.body, {
+      headers: { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" },
+    });
   });

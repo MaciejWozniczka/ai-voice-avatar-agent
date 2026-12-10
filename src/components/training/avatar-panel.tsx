@@ -41,7 +41,7 @@ export function AvatarPanel({ session }: { session: TrainingSession }) {
         {session.stream ? (
           <video ref={videoRef} className="avatar-image" autoPlay playsInline />
         ) : (
-          <div className="avatar-placeholder" aria-label="Awatar Anny" role="img">
+          <div className="avatar-placeholder" aria-label="Awatar Kasi" role="img">
             <UserRound size={100} strokeWidth={1} />
           </div>
         )}
@@ -61,7 +61,7 @@ export function AvatarPanel({ session }: { session: TrainingSession }) {
         </div>
         <div className="video-bottom">
           <div>
-            <div className="avatar-name">Anna</div>
+            <div className="avatar-name">Kasia</div>
             <div className="avatar-role">Asystentka szkoleniowa AI</div>
           </div>
           <span className="video-status">
@@ -72,7 +72,7 @@ export function AvatarPanel({ session }: { session: TrainingSession }) {
         {session.status === "Odpowiadam" && (
           <div className="speaking-indicator">
             <AudioLines size={20} />
-            <span>Anna przygotowuje odpowiedź…</span>
+            <span>Kasia przygotowuje odpowiedź…</span>
           </div>
         )}
       </div>

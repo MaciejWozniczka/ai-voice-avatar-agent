@@ -47,7 +47,7 @@ export function TranscriptPanel({ session }: { session: TrainingSession }) {
             </div>
             <div className="message-content">
               <div className="message-meta">
-                <strong>{message.role === "anna" ? "Anna" : "Ty"}</strong>
+                <strong>{message.role === "anna" ? "Kasia" : "Ty"}</strong>
                 <time>{message.time}</time>
               </div>
               <div className="message-bubble">{message.text}</div>
@@ -57,7 +57,7 @@ export function TranscriptPanel({ session }: { session: TrainingSession }) {
         {session.status === "Odpowiadam" && (
           <div className="typing-message">
             <Sparkles size={14} />
-            <span>Anna przygotowuje odpowiedź</span>
+            <span>Kasia przygotowuje odpowiedź</span>
             <span className="typing-dots">•••</span>
           </div>
         )}
@@ -86,7 +86,7 @@ export function TranscriptPanel({ session }: { session: TrainingSession }) {
             {canSend(session.status)
               ? "Odpowiedzi generuje Azure OpenAI"
               : session.status === "Odpowiadam"
-                ? "Poczekaj na odpowiedź Anny"
+                ? "Poczekaj na odpowiedź Kasi"
                 : "Połącz się, aby wysłać pytanie"}
           </span>
           <span>Wyślij ↵</span>

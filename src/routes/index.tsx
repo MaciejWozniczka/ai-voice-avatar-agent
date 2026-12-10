@@ -7,16 +7,16 @@ import { useTrainingSession } from "@/components/training/use-training-session";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Rozmowa z Anną — Asystentka szkoleniowa AI" },
+      { title: "Rozmowa z Kasią — Asystentka szkoleniowa AI" },
       {
         name: "description",
         content:
-          "Rozmowa z Anną, wirtualną asystentką szkoleniową. Ćwicz podstawy udzielania feedbacku w interaktywnym prototypie.",
+          "Rozmowa z Kasią, wirtualną asystentką szkoleniową. Ćwicz podstawy udzielania feedbacku w interaktywnym prototypie.",
       },
-      { property: "og:title", content: "Rozmowa z Anną — Asystentka szkoleniowa AI" },
+      { property: "og:title", content: "Rozmowa z Kasią — Asystentka szkoleniowa AI" },
       {
         property: "og:description",
-        content: "Przestrzeń treningowa z awatarem Anny, polską transkrypcją i diagnostyką sesji.",
+        content: "Przestrzeń treningowa z awatarem Kasi, polską transkrypcją i diagnostyką sesji.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

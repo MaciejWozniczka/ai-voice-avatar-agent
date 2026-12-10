@@ -1,7 +1,7 @@
 # ai-trainer-prototype
 ## Rozmowa z awatarem Azure
 
-Aplikacja używa Azure Speech do rozpoznawania mowy i strumienia awatara WebRTC oraz Azure OpenAI do generowania odpowiedzi. Wymaga zasobu Speech z obsługą awatarów w wybranym regionie i wdrożonego modelu czatu Azure OpenAI. Domyślna postać to `lisa` / `casual-sitting`, a głos to `pl-PL-ZofiaNeural`.
+Aplikacja używa Azure Speech do rozpoznawania mowy i strumienia awatara WebRTC oraz Azure OpenAI do generowania odpowiedzi. Wymaga zasobu Speech z obsługą awatarów w wybranym regionie i wdrożonego modelu czatu Azure OpenAI. Domyślna postać to `celine` (bez stylu), a głos to `pl-PL-Harper:MAI-Voice-2.1-Flash` (Preview) w stylu `educational`.
 
 Skopiuj `.env.example` do `.env` i uzupełnij wartości po stronie serwera:
 
