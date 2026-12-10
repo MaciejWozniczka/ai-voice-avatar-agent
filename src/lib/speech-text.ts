@@ -1,15 +1,19 @@
-// Polski głos MAI (Preview) ze stylem „educational”. Dostępne głosy i ich style dla regionu
-// zwraca endpoint https://<region>.tts.speech.microsoft.com/cognitiveservices/voices/list
-export const AVATAR_VOICE = "pl-PL-Harper:MAI-Voice-2.1-Flash";
-export const AVATAR_VOICE_STYLE = "educational";
+import { AVATAR_VOICE, AVATAR_VOICE_STYLE, SPEECH_LANGUAGE } from "./avatar-config";
 
-const escapeXml = (text: string) =>
-  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+const XML_ENTITIES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&apos;",
+};
+
+const escapeXml = (text: string) => text.replace(/[&<>"']/g, (char) => XML_ENTITIES[char] ?? char);
 
 export function toSsml(text: string, voice = AVATAR_VOICE, style = AVATAR_VOICE_STYLE): string {
   const body = escapeXml(text);
   return (
-    `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="http://www.w3.org/2001/mstts" xml:lang="pl-PL">` +
+    `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="http://www.w3.org/2001/mstts" xml:lang="${SPEECH_LANGUAGE}">` +
     `<voice name="${voice}">` +
     (style ? `<mstts:express-as style="${style}">${body}</mstts:express-as>` : body) +
     `</voice></speak>`

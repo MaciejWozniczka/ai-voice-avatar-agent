@@ -12,16 +12,23 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { canConnect, isConnected, STATUS_LABELS } from "@/lib/training-session";
+import { cn } from "@/lib/utils";
 import type { TrainingSession } from "./use-training-session";
+
 export function AvatarPanel({ session }: { session: TrainingSession }) {
   const mediaRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const active = isConnected(session.status);
+  const responding = session.status === "responding";
+
   useEffect(() => {
     if (videoRef.current) videoRef.current.srcObject = session.stream;
   }, [session.stream]);
-  const [expanded, setExpanded] = useState(false);
-  const active = !["Rozłączono", "Łączenie", "Błąd"].includes(session.status);
-  const fullscreen = async () => {
+
+  // Pełny ekran, a gdy przeglądarka go nie obsługuje — powiększenie w obrębie strony.
+  const toggleFullscreen = async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else await mediaRef.current?.requestFullscreen();
@@ -37,7 +44,7 @@ export function AvatarPanel({ session }: { session: TrainingSession }) {
         </div>
         <h2>Twój awatar szkoleniowy</h2>
       </div>
-      <div ref={mediaRef} className={`avatar-video ${expanded ? "video-expanded" : ""}`}>
+      <div ref={mediaRef} className={cn("avatar-video", expanded && "video-expanded")}>
         {session.stream ? (
           <video ref={videoRef} className="avatar-image" autoPlay playsInline />
         ) : (
@@ -54,7 +61,7 @@ export function AvatarPanel({ session }: { session: TrainingSession }) {
             size="icon"
             title="Powiększ widok awatara"
             aria-label="Powiększ widok awatara"
-            onClick={fullscreen}
+            onClick={toggleFullscreen}
           >
             <Maximize2 />
           </Button>
@@ -65,11 +72,15 @@ export function AvatarPanel({ session }: { session: TrainingSession }) {
             <div className="avatar-role">Asystentka szkoleniowa AI</div>
           </div>
           <span className="video-status">
-            <span className={`status-dot ${active ? "connected" : ""}`} />
-            {session.status === "Odpowiadam" ? "Odpowiadam" : active ? "Połączono" : session.status}
+            <span className={cn("status-dot", active && "connected")} />
+            {responding
+              ? STATUS_LABELS.responding
+              : active
+                ? "Połączono"
+                : STATUS_LABELS[session.status]}
           </span>
         </div>
-        {session.status === "Odpowiadam" && (
+        {responding && (
           <div className="speaking-indicator">
             <AudioLines size={20} />
             <span>Kasia przygotowuje odpowiedź…</span>
@@ -85,12 +96,12 @@ export function AvatarPanel({ session }: { session: TrainingSession }) {
         <Button
           className="connect-button"
           onClick={session.connect}
-          disabled={session.status !== "Rozłączono" && session.status !== "Błąd"}
+          disabled={!canConnect(session.status)}
         >
           <Plug />
-          {session.status === "Łączenie" ? "Łączenie…" : "Połącz"}
+          {session.status === "connecting" ? "Łączenie…" : "Połącz"}
         </Button>
-        <Button variant="outline" onClick={session.start} disabled={session.status !== "Gotowy"}>
+        <Button variant="outline" onClick={session.start} disabled={session.status !== "ready"}>
           <Play />
           Rozpocznij rozmowę
         </Button>
@@ -101,14 +112,14 @@ export function AvatarPanel({ session }: { session: TrainingSession }) {
         <Button
           variant="disconnect"
           onClick={session.disconnect}
-          disabled={session.status === "Rozłączono"}
+          disabled={session.status === "disconnected"}
         >
           <Unplug />
           Rozłącz
         </Button>
       </div>
       <div className="microphone-state">
-        <span className={`status-dot ${active && !session.muted ? "connected" : ""}`} />
+        <span className={cn("status-dot", active && !session.muted && "connected")} />
         {session.muted
           ? "Mikrofon wyciszony"
           : active

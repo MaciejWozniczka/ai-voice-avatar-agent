@@ -1,7 +1,11 @@
 import { Activity, Clock3 } from "lucide-react";
+import { isConnected, STATUS_LABELS } from "@/lib/training-session";
+import { cn } from "@/lib/utils";
 import type { TrainingSession } from "./use-training-session";
+
 export function DiagnosticsPanel({ session }: { session: TrainingSession }) {
-  const connected = ["Gotowy", "Słucham", "Odpowiadam"].includes(session.status);
+  const connected = isConnected(session.status);
+  const failed = session.status === "error";
   return (
     <section className="diagnostics-panel">
       <div className="section-heading">
@@ -14,12 +18,14 @@ export function DiagnosticsPanel({ session }: { session: TrainingSession }) {
         <div className="diagnostics-status-group">
           <div className="diagnostic-label">STATUS SESJI</div>
           <div
-            className={`session-status ${connected ? "session-connected" : ""} ${session.status === "Błąd" ? "session-error" : ""}`}
+            className={cn(
+              "session-status",
+              connected && "session-connected",
+              failed && "session-error",
+            )}
           >
-            <span
-              className={`status-dot ${connected ? "connected" : session.status === "Błąd" ? "error" : ""}`}
-            />
-            <strong>{session.status}</strong>
+            <span className={cn("status-dot", connected && "connected", failed && "error")} />
+            <strong>{STATUS_LABELS[session.status]}</strong>
           </div>
         </div>
         <div className="diagnostics-events-group">
@@ -32,7 +38,7 @@ export function DiagnosticsPanel({ session }: { session: TrainingSession }) {
           <div className="events-list" role="log" aria-label="Historia zdarzeń">
             {session.events.map((event) => (
               <div className="event" key={event.id}>
-                <span className={`event-dot event-${event.kind}`} />
+                <span className={cn("event-dot", `event-${event.kind}`)} />
                 <div>
                   <time>{event.time}</time>
                   <p>{event.text}</p>

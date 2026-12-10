@@ -1,40 +1,66 @@
 import { useEffect, useRef, useState } from "react";
-import * as SpeechSDK from "microsoft-cognitiveservices-speech-sdk";
-import { getChatResponse, getSpeechSession } from "@/lib/azure-functions";
-import { readChatStream } from "@/lib/chat-stream";
+import type { SpeechRecognizer } from "microsoft-cognitiveservices-speech-sdk";
+import { SPEECH_TOKEN_RENEWAL_MS } from "@/lib/avatar-config";
 import {
-  AVATAR_VOICE,
-  MIN_FIRST_SPEECH_CHUNK,
-  MIN_SPEECH_CHUNK,
-  takeSpeechChunk,
-  toSpeechText,
-  toSsml,
-} from "@/lib/speech-text";
-import { canSend, type Message, type SessionStatus } from "@/lib/training-session";
+  createAvatarConnection,
+  createSpeechRecognizer,
+  startRecognition,
+  stopRecognition,
+  type AvatarConnection,
+} from "@/lib/azure-avatar";
+import { getChatResponse, getSpeechSession } from "@/lib/azure-functions";
+import { MAX_HISTORY_MESSAGES, type ChatMessage } from "@/lib/chat";
+import { readChatStream } from "@/lib/chat-stream";
+import { SpeechQueue } from "@/lib/speech-queue";
+import {
+  canConnect,
+  canSend,
+  type SessionEvent,
+  type SessionEventKind,
+  type SessionStatus,
+  type TranscriptMessage,
+} from "@/lib/training-session";
+
+const MAX_EVENTS = 20;
+
+const formatTime = (withSeconds: boolean) =>
+  new Date().toLocaleTimeString("pl-PL", {
+    hour: "2-digit",
+    minute: "2-digit",
+    ...(withSeconds ? { second: "2-digit" } : {}),
+  });
+
+const errorMessage = (error: unknown, fallback: string) =>
+  error instanceof Error ? error.message : fallback;
 
 export function useTrainingSession() {
-  const [status, setStatus] = useState<SessionStatus>("Rozłączono");
+  const [status, setStatus] = useState<SessionStatus>("disconnected");
   const [muted, setMuted] = useState(true);
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [events, setEvents] = useState<{ id: number; time: string; text: string; kind: string }[]>(
-    [],
-  );
+  const [messages, setMessages] = useState<TranscriptMessage[]>([]);
+  const [events, setEvents] = useState<SessionEvent[]>([]);
   const [stream, setStream] = useState<MediaStream | null>(null);
+
   const sequence = useRef(1);
+  // Zwiększana przy każdym rozłączeniu; asynchroniczne operacje z poprzedniej sesji ją porównują
+  // i nie modyfikują stanu, jeśli sesja już się zmieniła.
   const generation = useRef(0);
   const busy = useRef(false);
   const listening = useRef(false);
-  const recognizer = useRef<SpeechSDK.SpeechRecognizer | null>(null);
-  const synthesizer = useRef<SpeechSDK.AvatarSynthesizer | null>(null);
-  const peer = useRef<RTCPeerConnection | null>(null);
+  const avatar = useRef<AvatarConnection | null>(null);
+  const recognizer = useRef<SpeechRecognizer | null>(null);
   const renewal = useRef<ReturnType<typeof setInterval> | null>(null);
   const request = useRef<AbortController | null>(null);
-  const history = useRef<{ role: "user" | "assistant"; content: string }[]>([]);
-  const clock = () => new Date().toLocaleTimeString("pl-PL");
-  const log = (text: string, kind = "info") =>
+  const history = useRef<ChatMessage[]>([]);
+
+  const nextId = () => sequence.current++;
+  const isCurrent = (session: number) => session === generation.current;
+  const idleStatus = (): SessionStatus => (listening.current ? "listening" : "ready");
+
+  const log = (text: string, kind: SessionEventKind = "info") =>
     setEvents((prev) =>
-      [{ id: sequence.current++, time: clock(), text, kind }, ...prev].slice(0, 20),
+      [{ id: nextId(), time: formatTime(true), text, kind }, ...prev].slice(0, MAX_EVENTS),
     );
+
   const cleanup = () => {
     generation.current++;
     busy.current = false;
@@ -45,239 +71,180 @@ export function useTrainingSession() {
     renewal.current = null;
     recognizer.current?.close();
     recognizer.current = null;
-    synthesizer.current?.close();
-    synthesizer.current = null;
-    peer.current?.close();
-    peer.current = null;
+    avatar.current?.close();
+    avatar.current = null;
     setStream(null);
   };
-  useEffect(() => () => cleanup(), []);
+
+  useEffect(() => cleanup, []);
+
   const fail = (error: unknown) => {
     cleanup();
     setMuted(true);
-    setStatus("Błąd");
-    log(error instanceof Error ? error.message : "Wystąpił błąd połączenia.", "error");
+    setStatus("error");
+    log(errorMessage(error, "Wystąpił błąd połączenia."), "error");
   };
+
+  const failIfCurrent = (session: number, message: string) => {
+    if (isCurrent(session)) fail(new Error(message));
+  };
+
+  const renewToken = async (session: number) => {
+    try {
+      const { token } = await getSpeechSession();
+      if (!isCurrent(session)) return;
+      if (recognizer.current) recognizer.current.authorizationToken = token;
+      avatar.current?.setToken(token);
+    } catch {
+      failIfCurrent(session, "Nie udało się odnowić sesji Azure Speech.");
+    }
+  };
+
   const connect = async () => {
-    if (status !== "Rozłączono" && status !== "Błąd") return;
+    if (!canConnect(status)) return;
     cleanup();
-    const current = generation.current;
-    setStatus("Łączenie");
+    const session = generation.current;
+    setStatus("connecting");
     log("Łączenie z Azure Speech");
     try {
       const credentials = await getSpeechSession();
-      if (current !== generation.current) return;
-      const speechConfig = SpeechSDK.SpeechConfig.fromAuthorizationToken(
-        credentials.token,
-        credentials.region,
-      );
-      speechConfig.speechSynthesisVoiceName = AVATAR_VOICE;
-      speechConfig.speechRecognitionLanguage = "pl-PL";
-      const connection = new RTCPeerConnection({
-        iceServers: [
-          {
-            urls: credentials.relay.Urls,
-            username: credentials.relay.Username,
-            credential: credentials.relay.Password,
-          },
-        ],
+      if (!isCurrent(session)) return;
+      const connection = createAvatarConnection(credentials, {
+        onStream: setStream,
+        onConnectionFailed: () => failIfCurrent(session, "Połączenie awatara zostało przerwane."),
       });
-      peer.current = connection;
-      const media = new MediaStream();
-      connection.ontrack = (event) => {
-        media.addTrack(event.track);
-        setStream(new MediaStream(media.getTracks()));
-      };
-      connection.onconnectionstatechange = () => {
-        if (connection.connectionState === "failed" && current === generation.current)
-          fail(new Error("Połączenie awatara zostało przerwane."));
-      };
-      connection.addTransceiver("video", { direction: "sendrecv" });
-      connection.addTransceiver("audio", { direction: "sendrecv" });
-      const avatar = new SpeechSDK.AvatarSynthesizer(
-        speechConfig,
-        new SpeechSDK.AvatarConfig("celine", "", new SpeechSDK.AvatarVideoFormat()),
-      );
-      synthesizer.current = avatar;
-      const result = await avatar.startAvatarAsync(connection);
-      if (current !== generation.current) return;
-      if (result.reason !== SpeechSDK.ResultReason.SynthesizingAudioCompleted)
-        throw new Error("Nie udało się uruchomić awatara Azure.");
-      const speech = new SpeechSDK.SpeechRecognizer(
-        speechConfig,
-        SpeechSDK.AudioConfig.fromDefaultMicrophoneInput(),
-      );
-      recognizer.current = speech;
-      speech.recognized = (_sender, event) => {
-        if (
-          event.result.reason === SpeechSDK.ResultReason.RecognizedSpeech &&
-          event.result.text &&
-          listening.current
-        )
-          void sendMessage(event.result.text);
-      };
-      speech.canceled = (_sender, event) => {
-        if (current === generation.current && event.reason === SpeechSDK.CancellationReason.Error)
-          fail(new Error("Rozpoznawanie mowy zostało przerwane."));
-      };
-      renewal.current = setInterval(
-        async () => {
-          try {
-            const fresh = await getSpeechSession();
-            if (current === generation.current) {
-              speech.authorizationToken = fresh.token;
-              avatar.authorizationToken = fresh.token;
-            }
-          } catch {
-            if (current === generation.current)
-              fail(new Error("Nie udało się odnowić sesji Azure Speech."));
-          }
+      avatar.current = connection;
+      await connection.start();
+      if (!isCurrent(session)) return;
+      recognizer.current = createSpeechRecognizer(connection.speechConfig, {
+        onRecognized: (text) => {
+          if (listening.current) void sendMessage(text);
         },
-        8 * 60 * 1000,
-      );
-      setStatus("Gotowy");
+        onError: () => failIfCurrent(session, "Rozpoznawanie mowy zostało przerwane."),
+      });
+      renewal.current = setInterval(() => void renewToken(session), SPEECH_TOKEN_RENEWAL_MS);
+      setStatus("ready");
       log("Połączono z awatarem", "success");
     } catch (error) {
-      if (current === generation.current) fail(error);
+      if (isCurrent(session)) fail(error);
     }
   };
+
   const disconnect = () => {
     cleanup();
     setMuted(true);
-    setStatus("Rozłączono");
+    setStatus("disconnected");
     log("Rozłączono sesję");
   };
-  const start = () => {
-    if (!recognizer.current || listening.current) return;
-    recognizer.current.startContinuousRecognitionAsync(
-      () => {
-        listening.current = true;
-        setMuted(false);
-        setStatus("Słucham");
-        log("Mikrofon włączony", "success");
-      },
-      (error) => fail(new Error(String(error))),
-    );
-  };
-  const toggleMute = () => {
-    if (!recognizer.current) return;
-    if (!listening.current) {
-      start();
-      return;
+
+  const start = async () => {
+    const speech = recognizer.current;
+    if (!speech || listening.current) return;
+    const session = generation.current;
+    try {
+      await startRecognition(speech);
+      if (!isCurrent(session)) return;
+      listening.current = true;
+      setMuted(false);
+      setStatus(busy.current ? "responding" : "listening");
+      log("Mikrofon włączony", "success");
+    } catch (error) {
+      if (isCurrent(session)) fail(error);
     }
-    listening.current = false;
-    recognizer.current.stopContinuousRecognitionAsync(
-      () => {
-        setMuted(true);
-        setStatus("Gotowy");
-        log("Mikrofon wyłączony");
-      },
-      (error) => fail(new Error(String(error))),
-    );
   };
+
+  const toggleMute = async () => {
+    const speech = recognizer.current;
+    if (!speech) return;
+    if (!listening.current) return start();
+    const session = generation.current;
+    listening.current = false;
+    try {
+      await stopRecognition(speech);
+      if (!isCurrent(session)) return;
+      setMuted(true);
+      setStatus(busy.current ? "responding" : "ready");
+      log("Mikrofon wyłączony");
+    } catch (error) {
+      if (isCurrent(session)) fail(error);
+    }
+  };
+
+  const upsertMessage = (message: TranscriptMessage) =>
+    setMessages((prev) =>
+      prev.some((item) => item.id === message.id)
+        ? prev.map((item) => (item.id === message.id ? message : item))
+        : [...prev, message],
+    );
+
   const sendMessage = async (text: string) => {
     const question = text.trim();
-    if (!question || busy.current || !synthesizer.current) return;
+    const connection = avatar.current;
+    if (!question || busy.current || !connection) return;
     busy.current = true;
-    const current = generation.current;
-    const questionMessage = { role: "user" as const, content: question };
-    const next = [...history.current, questionMessage].slice(-19);
-    setMessages((prev) => [
-      ...prev,
-      { id: sequence.current++, role: "user", text: question, time: clock().slice(0, 5) },
-    ]);
-    setStatus("Odpowiadam");
+    const session = generation.current;
+    // Zostawiamy miejsce na odpowiedź, by cała historia mieściła się w limicie serwera.
+    const nextHistory = [...history.current, { role: "user" as const, content: question }].slice(
+      1 - MAX_HISTORY_MESSAGES,
+    );
+    upsertMessage({ id: nextId(), role: "user", text: question, time: formatTime(false) });
+    setStatus("responding");
+
     const controller = new AbortController();
     request.current = controller;
     const startedAt = performance.now();
     const elapsed = () => `${Math.round(performance.now() - startedAt)} ms`;
+    const queue = new SpeechQueue({
+      speak: connection.speak,
+      signal: controller.signal,
+      onFirstPhrase: () => log(`Pierwsze zdanie wysłane do awatara po ${elapsed()}`),
+      // Błąd odtwarzania przerywa też odbieranie odpowiedzi.
+      onError: () => controller.abort(),
+    });
+
     try {
-      const response = await getChatResponse({ data: next, signal: controller.signal });
-      let answer = "";
-      let pending = "";
-      let streamDone = false;
-      let speaking = false;
-      let spoken = false;
-      const answerId = sequence.current++;
-      let playback = Promise.resolve();
-      let playbackError: unknown;
-      // Gdy awatar skończy mówić, czyta naraz wszystkie zdania, które w tym czasie doszły,
-      // zamiast pojedynczych zdań. Dzięki temu synteza widzi szerszy kontekst.
-      const pump = () => {
-        if (speaking || playbackError || current !== generation.current) return;
-        const [chunk, rest] = takeSpeechChunk(
-          pending,
-          streamDone,
-          spoken ? MIN_SPEECH_CHUNK : MIN_FIRST_SPEECH_CHUNK,
-        );
-        pending = rest;
-        const phrase = toSpeechText(chunk);
-        if (!phrase) return;
-        if (!spoken) log(`Pierwsze zdanie wysłane do awatara po ${elapsed()}`);
-        spoken = true;
-        speaking = true;
-        playback = (async () => {
-          try {
-            const result = await synthesizer.current!.speakSsmlAsync(toSsml(phrase));
-            if (result.reason !== SpeechSDK.ResultReason.SynthesizingAudioCompleted)
-              throw new Error("Nie udało się odtworzyć odpowiedzi awatara.");
-          } catch (error) {
-            playbackError = error;
-            controller.abort();
-          } finally {
-            speaking = false;
-          }
-          pump();
-        })();
-      };
-      const finishPlayback = async () => {
-        let last: Promise<void>;
-        do {
-          last = playback;
-          await last;
-        } while (last !== playback);
-      };
+      const response = await getChatResponse({ data: nextHistory, signal: controller.signal });
+      const answer = { id: nextId(), role: "assistant" as const, text: "", time: "" };
       try {
         for await (const fragment of readChatStream(response)) {
-          if (current !== generation.current) return;
-          if (!answer) log(`Pierwszy fragment odpowiedzi AI po ${elapsed()}`);
-          answer += fragment;
-          pending += fragment;
-          setMessages((prev) => {
-            const existing = prev.some((message) => message.id === answerId);
-            return existing
-              ? prev.map((message) => message.id === answerId ? { ...message, text: answer } : message)
-              : [...prev, { id: answerId, role: "anna", text: answer, time: clock().slice(0, 5) }];
-          });
-          pump();
+          if (!isCurrent(session)) return;
+          if (!answer.text) {
+            log(`Pierwszy fragment odpowiedzi AI po ${elapsed()}`);
+            answer.time = formatTime(false);
+          }
+          answer.text += fragment;
+          upsertMessage({ ...answer });
+          queue.push(fragment);
         }
       } catch (error) {
-        await finishPlayback();
-        throw playbackError ?? error;
+        // Jeśli przyczyną był błąd odtwarzania, drain() zgłosi właśnie jego.
+        await queue.drain();
+        throw error;
       }
-      if (!answer.trim()) throw new Error("Azure OpenAI zwróciło pustą odpowiedź.");
-      streamDone = true;
-      pump();
-      await finishPlayback();
-      if (playbackError) throw playbackError;
-      if (current !== generation.current) return;
-      history.current = [...next, { role: "assistant", content: answer }];
-      setStatus(listening.current ? "Słucham" : "Gotowy");
+      if (!answer.text.trim()) throw new Error("Azure OpenAI zwróciło pustą odpowiedź.");
+      queue.finish();
+      await queue.drain();
+      if (!isCurrent(session)) return;
+      history.current = [...nextHistory, { role: "assistant", content: answer.text }];
+      setStatus(idleStatus());
     } catch (error) {
-      if (current === generation.current) {
-        log(error instanceof Error ? error.message : "Nie udało się uzyskać odpowiedzi.", "error");
-        setStatus(listening.current ? "Słucham" : "Gotowy");
+      if (isCurrent(session)) {
+        log(errorMessage(error, "Nie udało się uzyskać odpowiedzi."), "error");
+        setStatus(idleStatus());
       }
     } finally {
-      if (current === generation.current) {
+      if (isCurrent(session)) {
         busy.current = false;
         request.current = null;
       }
     }
   };
+
   const send = (text: string) => {
     if (canSend(status)) void sendMessage(text);
   };
+
   return { status, muted, messages, events, stream, connect, disconnect, start, toggleMute, send };
 }
+
 export type TrainingSession = ReturnType<typeof useTrainingSession>;

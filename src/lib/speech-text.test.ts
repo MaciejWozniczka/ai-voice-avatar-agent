@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { MIN_FIRST_SPEECH_CHUNK, MIN_SPEECH_CHUNK, takeSpeechChunk, toSpeechText, toSsml } from "./speech-text";
+import {
+  MIN_FIRST_SPEECH_CHUNK,
+  MIN_SPEECH_CHUNK,
+  takeSpeechChunk,
+  toSpeechText,
+  toSsml,
+} from "./speech-text";
 
 describe("takeSpeechChunk", () => {
   it("czeka, aż pełne zdania osiągną minimalną długość", () => {
-    expect(takeSpeechChunk("Krótkie zdanie. Kolejne", false)).toEqual(["", "Krótkie zdanie. Kolejne"]);
+    expect(takeSpeechChunk("Krótkie zdanie. Kolejne", false)).toEqual([
+      "",
+      "Krótkie zdanie. Kolejne",
+    ]);
   });
   it("oddaje wszystkie pełne zdania i zostawia niedokończone", () => {
     const sentences = "To jest zdanie testowe. ".repeat(Math.ceil(MIN_SPEECH_CHUNK / 20));
@@ -16,10 +25,9 @@ describe("takeSpeechChunk", () => {
     expect(takeSpeechChunk(text, false)).toEqual(["", text]);
   });
   it("z mniejszym progiem oddaje już pierwsze zdanie", () => {
-    expect(takeSpeechChunk("Pierwsze pełne zdanie odpowiedzi. Kolejne", false, MIN_FIRST_SPEECH_CHUNK)).toEqual([
-      "Pierwsze pełne zdanie odpowiedzi.",
-      " Kolejne",
-    ]);
+    expect(
+      takeSpeechChunk("Pierwsze pełne zdanie odpowiedzi. Kolejne", false, MIN_FIRST_SPEECH_CHUNK),
+    ).toEqual(["Pierwsze pełne zdanie odpowiedzi.", " Kolejne"]);
   });
   it("po końcu strumienia oddaje cały bufor", () => {
     expect(takeSpeechChunk("Krótko", true)).toEqual(["Krótko", ""]);
@@ -40,12 +48,16 @@ describe("toSsml", () => {
 
 describe("toSpeechText", () => {
   it("usuwa formatowanie Markdown", () => {
-    expect(toSpeechText("## Model SBI\n**Sytuacja** i `zachowanie`. Zobacz [opis](https://example.com).")).toBe(
-      "Model SBI. Sytuacja i zachowanie. Zobacz opis.",
-    );
+    expect(
+      toSpeechText(
+        "## Model SBI\n**Sytuacja** i `zachowanie`. Zobacz [opis](https://example.com).",
+      ),
+    ).toBe("Model SBI. Sytuacja i zachowanie. Zobacz opis.");
   });
   it("zamienia punkty listy na zdania z pauzą", () => {
-    expect(toSpeechText("Kroki:\n- sytuacja\n- zachowanie\n1. wpływ")).toBe("Kroki: sytuacja. zachowanie. wpływ");
+    expect(toSpeechText("Kroki:\n- sytuacja\n- zachowanie\n1. wpływ")).toBe(
+      "Kroki: sytuacja. zachowanie. wpływ",
+    );
   });
   it("zostawia zwykły tekst bez zmian", () => {
     expect(toSpeechText("Odpowiedź")).toBe("Odpowiedź");

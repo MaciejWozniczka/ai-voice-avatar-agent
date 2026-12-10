@@ -1,18 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { canSend, exampleAnswer, exampleMetrics, initialMessages } from "./training-session";
-describe("lokalna sesja demonstracyjna", () => {
-  it("nie wysyła pytań w nieaktywnej sesji", () => {
-    for (const status of ["Rozłączono", "Łączenie", "Odpowiadam", "Błąd"] as const)
-      expect(canSend(status)).toBe(false);
-    expect(canSend("Gotowy")).toBe(true);
-    expect(canSend("Słucham")).toBe(true);
+import { canConnect, canSend, isConnected, type SessionStatus } from "./training-session";
+
+const ALL: SessionStatus[] = [
+  "disconnected",
+  "connecting",
+  "ready",
+  "listening",
+  "responding",
+  "error",
+];
+
+const allowed = (predicate: (status: SessionStatus) => boolean) => ALL.filter(predicate);
+
+describe("status sesji", () => {
+  it("pozwala wysyłać pytania tylko w gotowej sesji", () => {
+    expect(allowed(canSend)).toEqual(["ready", "listening"]);
   });
-  it("zawiera polską rozmowę o feedbacku", () => {
-    expect(initialMessages).toHaveLength(3);
-    expect(initialMessages[1]?.text).toContain("trudny feedback");
-    expect(exampleAnswer("Pokaż przykład SBI")).toContain("sytuacja");
+
+  it("pozwala łączyć się tylko z rozłączonej sesji lub po błędzie", () => {
+    expect(allowed(canConnect)).toEqual(["disconnected", "error"]);
   });
-  it("sumuje przykładowe opóźnienia", () => {
-    expect(exampleMetrics[3]?.value).toBe(180 + 640 + 320);
+
+  it("traktuje sesję jako połączoną od gotowości do odpowiadania", () => {
+    expect(allowed(isConnected)).toEqual(["ready", "listening", "responding"]);
   });
 });

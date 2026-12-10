@@ -1,5 +1,5 @@
 {
-  "name": "tanstack_start_ts",
+  "name": "ai-voice-avatar-agent",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -9,9 +9,12 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check": "npm run typecheck && npm run lint && npm run test"
   },
   "overrides": {
     "rolldown": "1.2.1",
@@ -70,7 +73,6 @@
     "tailwindcss": "^4.3.5",
     "tw-animate-css": "^1.3.4",
     "vaul": "^1.1.2",
-    "vite-tsconfig-paths": "^6.0.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {

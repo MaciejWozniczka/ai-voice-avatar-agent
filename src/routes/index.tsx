@@ -4,6 +4,7 @@ import { AvatarPanel } from "@/components/training/avatar-panel";
 import { DiagnosticsPanel } from "@/components/training/diagnostics-panel";
 import { TranscriptPanel } from "@/components/training/transcript-panel";
 import { useTrainingSession } from "@/components/training/use-training-session";
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
@@ -18,12 +19,11 @@ export const Route = createFileRoute("/")({
         property: "og:description",
         content: "Przestrzeń treningowa z awatarem Kasi, polską transkrypcją i diagnostyką sesji.",
       },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Index,
 });
+
 function Index() {
   const session = useTrainingSession();
   return (
